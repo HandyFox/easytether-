@@ -13,7 +13,7 @@ jobs:
   phone:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y aapt apksigner zipalign dalvik-exchange libandroid-23-java android-framework-res openjdk-17-jdk-headless
       - name: Build APK
         env:
@@ -33,8 +33,8 @@ jobs:
       fail-fast: false
       matrix: { api: [27, 30] }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
         with: { name: ReflectTether-phone }
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -43,7 +43,7 @@ jobs:
         with:
           api-level: ${{ matrix.api }}
           arch: ${{ matrix.api == 27 && 'x86' || 'x86_64' }}
-          script: android/emulator-test.sh ReflectTether.apk
+          script: bash android/emulator-test.sh ReflectTether.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'screen-android-${{ matrix.api }}', path: screen.png, if-no-files-found: ignore }
@@ -52,10 +52,10 @@ jobs:
     needs: phone
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with: { go-version: '1.22', cache: false }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with: { name: ReflectTether-phone }
       - run: cd pc && go vet . && go test .
       - run: packaging/build-deb.sh ReflectTether.apk dist
@@ -72,16 +72,20 @@ jobs:
     needs: phone
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with: { go-version: '1.22', cache: false }
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with: { name: ReflectTether-phone, path: packaging/win }
-      - run: packaging/get-windows-parts.ps1
+      - name: Download Wintun and adb
+        run: |
+          try { packaging/get-windows-parts.ps1 } catch { "::error title=parts::$_"; exit 1 }
       - run: |
           cd pc
-          go vet .; if ($LASTEXITCODE) { exit 1 }
-          go test .; if ($LASTEXITCODE) { exit 1 }
+          foreach ($step in 'vet', 'test') {
+            $out = go $step . 2>&1 | Out-String
+            if ($LASTEXITCODE) { "::error title=go $step::" + $out.Replace("%", "%25").Replace("`r", "").Replace("`n", "%0A"); exit 1 }
+          }
           go build -mod=vendor -trimpath -ldflags "-s -w -H windowsgui -X main.version=$env:VERSION" -o ../packaging/win/ReflectTether.exe .
       - name: Real traffic through the virtual adapter
         timeout-minutes: 5
@@ -93,7 +97,9 @@ jobs:
           Copy-Item packaging/win/wintun.dll t
           cd pc; go test -c -o ../t/adapter.exe .; cd ..; Start-Sleep 3
           $env:REFLECT_ADAPTER_TEST = 'works'
-          t/adapter.exe '-test.run' TestAdapter '-test.v'
+          $out = t/adapter.exe '-test.run' TestAdapter '-test.v' 2>&1 | Out-String
+          if ($LASTEXITCODE) { "::error title=adapter::" + $out.Replace("%", "%25").Replace("`r", "").Replace("`n", "%0A"); exit 1 }
+          $out
       - run: |
           Copy-Item THIRD_PARTY.md packaging/win
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -108,7 +114,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions: { contents: write }
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v5
         with: { pattern: ReflectTether-*, path: out, merge-multiple: true }
       - run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "ReflectTether $GITHUB_REF_NAME" --generate-notes
         env: { GH_TOKEN: '${{ github.token }}' }

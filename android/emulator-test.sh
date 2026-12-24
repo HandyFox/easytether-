@@ -1,6 +1,13 @@
 #!/bin/bash
 # Installs the app on a running emulator and loads a real web page through it over USB debugging.
-set -eux
+set -eu
+exec > >(tee emulator.log) 2>&1; set -x
+report() {
+  adb exec-out screencap -p > screen.png || true
+  { tail -15 emulator.log; adb logcat -d -s ReflectTether AndroidRuntime:E | tail -25; } > why.log || true
+  echo "::error title=emulator::$(sed 's/%/%25/g' why.log | sed ':a;N;$!ba;s/\n/%0A/g')"
+}
+trap report ERR
 adb install -r -g "$1"
 adb shell wm size 240x320; adb shell wm density 120
 adb shell am start -n com.reflecttether/.MainActivity
