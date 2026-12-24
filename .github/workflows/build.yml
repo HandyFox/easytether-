@@ -90,7 +90,7 @@ jobs:
       - name: Real traffic through the virtual adapter
         timeout-minutes: 5
         run: |
-          mkdir t, www | Out-Null; Set-Content www/index.html works
+          mkdir t, www, sim | Out-Null; Set-Content www/index.html works
           javac -d sim (Get-ChildItem android/src/com/reflecttether/core/*.java, android/simulator/*.java).FullName
           Start-Process python -ArgumentList '-m','http.server','8099','--bind','127.0.0.1','-d','www'
           Start-Process java -ArgumentList '-cp','sim','PhoneSimulator','127.0.0.1','127.0.0.1','203.0.113.10=127.0.0.1'

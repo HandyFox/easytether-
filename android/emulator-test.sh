@@ -17,8 +17,10 @@ curl -sS -m 20 -x socks5h://127.0.0.1:$P https://example.com/ | grep "Example Do
 curl -sS -m 20 -x http://127.0.0.1:$P https://example.com/ | grep "Example Domain"
 adb exec-out screencap -p > screen.png
 # The keypad alone must be able to stop and start sharing.
+# Emulators have a touchscreen, so the first arrow press only switches Android to keypad mode.
+adb shell input keyevent KEYCODE_DPAD_UP; sleep 1
 adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 4
-! curl -s -m 5 -x socks5h://127.0.0.1:$P http://example.com/
+if curl -s -m 5 -x socks5h://127.0.0.1:$P http://example.com/; then echo 'still sharing after Stop'; false; fi
 adb shell input keyevent KEYCODE_DPAD_CENTER; sleep 6
 curl -sS -m 20 -x socks5h://127.0.0.1:$P http://example.com/ | grep "Example Domain"
 adb logcat -d -s ReflectTether AndroidRuntime:E
