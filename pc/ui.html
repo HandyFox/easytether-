@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>ReflectTether</title>
+<style>
+:root{--bg:#eef1ee;--panel:#fff;--ink:#18211d;--soft:#56635c;--line:#cdd5cf;--go:#0b6b4f;--gotext:#fff;--bad:#9c2f1b;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#121815;--panel:#1b2420;--ink:#e7eeea;--soft:#a2b0a8;--line:#35423b;--go:#5fd0a5;--gotext:#0b1a14;--bad:#ff9d86}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--ink);font:17px/1.5 Ubuntu,"Segoe UI",system-ui,sans-serif}
+main{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px;text-wrap:balance}p{margin:0 0 20px;color:var(--soft)}.brand{font-size:15px;font-weight:600;margin:0 0 24px;color:var(--soft)}
+button{font:inherit;font-weight:600;width:100%;padding:13px 16px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;margin-top:10px}
+button.go{background:var(--go);border-color:var(--go);color:var(--gotext)}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.err{color:var(--bad)}[hidden]{display:none!important}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px}dt{color:var(--soft);font-size:15px}dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+label{display:block;font-weight:600;margin:14px 0 5px}input,select{font:inherit;width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
+section{border-top:1px solid var(--line);margin-top:22px;padding-top:18px}section p{margin-bottom:4px}.links{display:flex;gap:18px;margin-top:20px}.links button{width:auto;border:0;padding:4px 0;margin:0;font-weight:400;font-size:15px;text-decoration:underline;color:var(--soft)}
+</style></head><body><main>
+<div class="brand">ReflectTether</div>
+<div aria-live="polite"><h1 id="title">Starting</h1><p id="text"></p></div>
+<dl id="stats" hidden><div><dt>Downloaded</dt><dd id="down"></dd></div><div><dt>Uploaded</dt><dd id="up"></dd></div></dl>
+<button id="main" class="go" hidden></button>
+<button id="install" hidden>Install the phone app over USB</button>
+<section id="pair" hidden>
+<p>Open ReflectTether on the phone. Copy the network name and password it shows. You only do this once.</p>
+<form id="form">
+<label for="ssid">Network name</label><input id="ssid" list="nets" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="DIRECT-RT-Reflect-0000" required><datalist id="nets"></datalist>
+<label for="pass">Password</label><input id="pass" autocomplete="off" spellcheck="false" autocapitalize="off" required>
+<p id="perr" class="err" role="alert"></p><button class="go">Save and connect</button></form>
+<p style="margin-top:18px">Or plug the phone in with USB debugging on, and choose Connect. The details are copied for you.</p>
+</section>
+<div class="links"><button id="change">Set up a phone</button><button id="quit">Quit</button></div>
+</main><script>
+const $=i=>document.getElementById(i);let token=location.hash.slice(1),open=false,busy=false,note='',st={};
+try{if(token){sessionStorage.setItem('t',token);history.replaceState(null,'','/')}else token=sessionStorage.getItem('t')||''}catch(e){}
+async function api(p,m='GET',b){const r=await fetch('/api/'+p,{method:m,headers:{'X-Token':token},body:b&&JSON.stringify(b)});if(!r.ok)throw Error('denied');return r.json()}
+const size=n=>n<1e6?(n/1e3).toFixed(0)+' KB':n<1e9?(n/1e6).toFixed(1)+' MB':(n/1e9).toFixed(2)+' GB';
+function put(id,t){if($(id).textContent!==t)$(id).textContent=t}
+function draw(){const s=st,on=s.phase==='connected',mid=s.phase==='connecting';
+ put('title',busy?'Installing on the phone':on?(s.online?'Connected':'Phone has no internet'):mid?'Connecting':s.error||note?'Not connected':'Ready to connect');
+ let t=busy?'Keep the cable plugged in. This can take a minute.':on?(s.online?`This computer is using ${s.phone||'your phone'}’s mobile data over ${s.via}.`:'Linked to the phone, but its mobile data is off or has no signal.'):mid?s.message+'…':note||s.error||(s.saved?`Your phone is saved as ${s.saved}.`:'Open ReflectTether on your phone, then connect.');
+ put('text',t);$('text').className=!on&&!mid&&!busy&&(note||s.error)?'err':'';
+ $('stats').hidden=!on;put('down',size(s.down||0));put('up',size(s.up||0));
+ const b=$('main');b.hidden=false;b.disabled=busy;put('main',on?'Disconnect':mid?'Cancel':'Connect');b.className=on||mid?'':'go';
+ $('install').hidden=on||mid||busy||!(s.help==='install'||open);$('pair').hidden=on||mid||busy||!(open||s.help==='pair');$('change').hidden=on||mid||busy;}
+let fails=0;async function tick(){try{st=await api('status');fails=0;draw()}catch(e){if(++fails>2){put('title','ReflectTether is closed');put('text','Open it again from your apps menu.');for(const i of['main','install','pair','change','quit','stats'])$(i).hidden=true}}}
+$('main').onclick=async()=>{note='';open=false;await api(st.phase==='idle'?'connect':'disconnect','POST');tick()};
+$('change').onclick=async()=>{open=!open;draw();if(open){$('ssid').focus();const n=await api('scan');$('nets').replaceChildren(...n.map(v=>Object.assign(document.createElement('option'),{value:v})));if(n[0]&&n[0].includes('Reflect')&&!$('ssid').value)$('ssid').value=n[0]}};
+$('form').onsubmit=async e=>{e.preventDefault();const r=await api('pair','POST',{ssid:$('ssid').value,pass:$('pass').value});put('perr',r.error||'');if(!r.error){$('pass').value='';note='';open=false;tick()}};
+$('install').onclick=async()=>{busy=true;note='';draw();try{const r=await api('install','POST');note=r.error||'';if(!note)open=false}finally{busy=false;tick()}};
+$('quit').onclick=async()=>{await api('quit','POST');fails=9;setTimeout(tick,900)};
+tick();setInterval(tick,1000);
+</script></body></html>

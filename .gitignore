@@ -1,0 +1,5 @@
+android/build/
+dist/
+packaging/win/
+*.jks
+*.keystore

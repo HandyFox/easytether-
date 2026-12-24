@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ReflectTether
+Comment=Use your phone's mobile data on this computer
+Exec=/usr/bin/reflecttether
+Icon=reflecttether
+Categories=Network;
+Keywords=tether;hotspot;phone;internet;

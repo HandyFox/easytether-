@@ -1,0 +1,5 @@
+* text=auto
+*.sh text eol=lf
+pc/vendor/** -text linguist-vendored
+*.png binary
+*.ico binary
